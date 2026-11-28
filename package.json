@@ -3,6 +3,7 @@
   "private": true,
   "description": "TripMate AI - Flue Agent + NestJS API + React Web",
   "scripts": {
+    "agent:chat": "pnpm --filter @tripmate/agent chat",
     "agent:run": "pnpm --filter @tripmate/agent run",
     "agent:typecheck": "pnpm --filter @tripmate/agent typecheck",
     "check": "pnpm lint && pnpm format:check && pnpm agent:typecheck",

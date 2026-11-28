@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "chat": "node --env-file=.env src/cli.ts",
     "run": "flue run",
     "typecheck": "tsc --noEmit"
   },
