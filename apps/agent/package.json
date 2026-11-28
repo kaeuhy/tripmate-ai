@@ -1,0 +1,19 @@
+{
+  "name": "@tripmate/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "run": "flue run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flue/runtime": "latest",
+    "valibot": "latest"
+  },
+  "devDependencies": {
+    "@flue/cli": "latest",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}

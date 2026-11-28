@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Local planning docs (Git에 올리지 않음)
+docs/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Flue runtime / local state / build outputs
+.flue/
+dist/
+build/
+out/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*

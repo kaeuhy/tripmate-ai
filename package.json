@@ -1,0 +1,19 @@
+{
+  "name": "tripmate-ai",
+  "private": true,
+  "description": "TripMate AI - Flue Agent + NestJS API + React Web",
+  "scripts": {
+    "agent:run": "pnpm --filter @tripmate/agent run",
+    "agent:typecheck": "pnpm --filter @tripmate/agent typecheck",
+    "check": "pnpm lint && pnpm format:check && pnpm agent:typecheck",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0"
+  },
+  "packageManager": "pnpm@11.11.0"
+}
