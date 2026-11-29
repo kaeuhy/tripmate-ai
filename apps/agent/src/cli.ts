@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 
-import { init } from '@flue/runtime';
+import { init, observe } from '@flue/runtime';
 import { sqlite, start } from '@flue/runtime/node';
 
 import { TripMateAgent } from './agents/tripmate.ts';
@@ -18,6 +18,19 @@ mkdirSync('.flue', { recursive: true });
 const flue = await start({
   agents: [TripMateAgent],
   db: sqlite('.flue/chat.db'),
+});
+
+// 에이전트가 Tool을 호출할 때마다 터미널에 실시간 실행 로그 출력
+observe((event) => {
+  if (event.type === 'tool_start') {
+    const args = event.args ? JSON.stringify(event.args) : '{}';
+    stdout.write(`\r\x1b[2K  [Tool 호출] ${event.toolName}(${args})\nAI  > 응답 생성 중...`);
+  } else if (event.type === 'tool') {
+    const status = event.isError ? '실패' : '완료';
+    stdout.write(
+      `\r\x1b[2K  [Tool ${status}] ${event.toolName} (${event.durationMs}ms)\nAI  > 응답 생성 중...`,
+    );
+  }
 });
 
 // init(): 특정 에이전트(TripMateAgent)와 세션 ID를 묶은 대화 전용 핸들 생성 (아직 LLM 호출 전)
