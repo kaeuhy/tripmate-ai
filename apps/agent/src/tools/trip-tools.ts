@@ -4,6 +4,25 @@ import * as v from 'valibot';
 import { MOCK_PLACES } from '../data/mock-places.ts';
 import { addScheduleItem, getTripPlan, setTripBudget } from '../data/trip-store.ts';
 
+import type { StateSetter } from '@flue/runtime';
+
+import type { ScheduleItem } from '../data/trip-store.ts';
+
+export type PendingOverBudgetItem = {
+  item: Omit<ScheduleItem, 'id'>;
+  projectedTotalKrw: number;
+  budgetKrw: number;
+  overBudgetKrw: number;
+  // 요청을 발생시킨 유저 메시지 본문 (같은 턴 셀프 승인 방지용)
+  requestedByMessage: string;
+};
+
+type ApprovalState = {
+  currentMessage: string;
+  pendingItem: PendingOverBudgetItem | null;
+  setPendingItem: StateSetter<PendingOverBudgetItem | null>;
+};
+
 // [Read Tool] 외부/카탈로그 장소 검색 — 세션 상태와 무관하므로 최상위에서 1회 정의
 export const searchPlacesTool = defineTool({
   name: 'search_places',
@@ -39,8 +58,8 @@ export const searchPlacesTool = defineTool({
   },
 });
 
-// 세션 ID(tripId)를 LLM 인자로 받지 않고 클로저로 고정 주입해 타 세션 데이터 접근을 차단
-export function createTripTools(tripId: string) {
+// 세션 ID(tripId)를 클로저로 고정 주입하고, 예산 초과 승인 상태(usePersistentState)와 연동
+export function createTripTools(tripId: string, approval: ApprovalState) {
   // [Read Tool] 현재 여행 세션의 확정된 일정 및 예산 현황 조회
   const getTripPlanTool = defineTool({
     name: 'get_trip_plan',
@@ -56,6 +75,7 @@ export function createTripTools(tripId: string) {
           ...plan,
           totalCostKrw,
           remainingBudgetKrw,
+          pendingApproval: approval.pendingItem,
         },
       };
     },
@@ -67,11 +87,7 @@ export function createTripTools(tripId: string) {
     description: '사용자가 말한 여행 목적지와 총 예산(원 단위)을 현재 여행 계획에 저장합니다.',
     input: v.object({
       destination: v.pipe(v.string(), v.description('여행 목적지 도시명 (예: 오사카)')),
-      budgetKrw: v.pipe(
-        v.number(),
-        v.minValue(10_000),
-        v.description('총 여행 예산 (원 단위 숫자)'),
-      ),
+      budgetKrw: v.pipe(v.number(), v.minValue(10_000), v.description('총 여행 예산 (원 단위)')),
     }),
     async run({ data }) {
       const plan = setTripBudget(tripId, data.destination, data.budgetKrw);
@@ -79,11 +95,11 @@ export function createTripTools(tripId: string) {
     },
   });
 
-  // [Write Tool] 일자별 일정 항목 추가 및 남은 예산 재계산
+  // [Write Tool] 일자별 일정 항목 추가 — 예산 초과 시 저장하지 않고 승인 대기 상태로 보류
   const addScheduleItemTool = defineTool({
     name: 'add_schedule_item',
     description:
-      '현재 여행 계획의 특정 일차(day)와 시간대에 일정 항목을 추가하고 누적 비용을 계산합니다.',
+      '현재 여행 계획의 특정 일차(day)와 시간대에 일정 항목을 추가합니다. 총 예산을 초과하면 즉시 저장하지 않고 승인 대기 상태로 보류됩니다.',
     input: v.object({
       day: v.pipe(
         v.number(),
@@ -105,13 +121,88 @@ export function createTripTools(tripId: string) {
       notes: v.optional(v.pipe(v.string(), v.description('간단한 메모 (선택)'))),
     }),
     async run({ data }) {
+      const plan = getTripPlan(tripId);
+      const currentTotalKrw = plan.items.reduce((sum, item) => sum + item.estimatedCostKrw, 0);
+      const projectedTotalKrw = currentTotalKrw + data.estimatedCostKrw;
+
+      // 예산 초과 가드: trips.json에 쓰지 않고 SQLite 영속 상태(pendingItem)에 보류
+      if (plan.budgetKrw !== null && projectedTotalKrw > plan.budgetKrw) {
+        const overBudgetKrw = projectedTotalKrw - plan.budgetKrw;
+        approval.setPendingItem({
+          item: data,
+          projectedTotalKrw,
+          budgetKrw: plan.budgetKrw,
+          overBudgetKrw,
+          requestedByMessage: approval.currentMessage,
+        });
+
+        return {
+          output: {
+            status: 'pending_approval',
+            message:
+              '예산을 초과하여 저장을 보류했습니다. 사용자에게 초과 금액을 알리고 진행 여부를 확인하세요.',
+            budgetKrw: plan.budgetKrw,
+            currentTotalKrw,
+            projectedTotalKrw,
+            overBudgetKrw,
+            pendingItem: data,
+          },
+        };
+      }
+
       const result = addScheduleItem(tripId, data);
       return {
         output: {
+          status: 'added',
           addedItem: result.addedItem,
           totalCostKrw: result.totalCostKrw,
           remainingBudgetKrw: result.remainingBudgetKrw,
-          isOverBudget: result.remainingBudgetKrw !== null && result.remainingBudgetKrw < 0,
+        },
+      };
+    },
+  });
+
+  // [Conditional Write Tool] 사용자가 승인했을 때 보류해 둔 원본 항목을 그대로 저장
+  const approvePendingItemTool = defineTool({
+    name: 'approve_pending_item',
+    description:
+      '사용자가 예산 초과 일정 추가를 명시적으로 승인했을 때 호출합니다. 보류 중인 원본 항목을 여행 계획에 반영합니다.',
+    async run() {
+      if (!approval.pendingItem) {
+        return { output: { status: 'no_pending_item' } };
+      }
+
+      const result = addScheduleItem(tripId, approval.pendingItem.item);
+      approval.setPendingItem(null);
+
+      return {
+        output: {
+          status: 'approved_and_added',
+          addedItem: result.addedItem,
+          totalCostKrw: result.totalCostKrw,
+          remainingBudgetKrw: result.remainingBudgetKrw,
+        },
+      };
+    },
+  });
+
+  // [Conditional Write Tool] 사용자가 예산 초과 일정을 거절했을 때 보류 상태 해제
+  const rejectPendingItemTool = defineTool({
+    name: 'reject_pending_item',
+    description:
+      '사용자가 예산 초과 일정 추가를 거절하거나 취소했을 때 호출합니다. 보류 중인 항목을 폐기합니다.',
+    async run() {
+      if (!approval.pendingItem) {
+        return { output: { status: 'no_pending_item' } };
+      }
+
+      const discardedTitle = approval.pendingItem.item.title;
+      approval.setPendingItem(null);
+
+      return {
+        output: {
+          status: 'rejected',
+          discardedTitle,
         },
       };
     },
@@ -121,5 +212,7 @@ export function createTripTools(tripId: string) {
     getTripPlanTool,
     setTripBudgetTool,
     addScheduleItemTool,
+    approvePendingItemTool,
+    rejectPendingItemTool,
   };
 }
