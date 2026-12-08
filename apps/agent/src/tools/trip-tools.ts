@@ -1,15 +1,17 @@
 import { defineTool } from '@flue/runtime';
 import * as v from 'valibot';
 
+import { TIME_SLOTS } from '@tripmate/shared';
+
 import { MOCK_PLACES } from '../data/mock-places.ts';
 import { addScheduleItem, getTripPlan, setTripBudget } from '../data/trip-store.ts';
 
 import type { StateSetter } from '@flue/runtime';
 
-import type { ScheduleItem } from '../data/trip-store.ts';
+import type { CreateScheduleItemInput } from '@tripmate/shared';
 
 export type PendingOverBudgetItem = {
-  item: Omit<ScheduleItem, 'id'>;
+  item: CreateScheduleItemInput;
   projectedTotalKrw: number;
   budgetKrw: number;
   overBudgetKrw: number;
@@ -107,10 +109,7 @@ export function createTripTools(tripId: string, approval: ApprovalState) {
         v.minValue(1),
         v.description('여행 몇 일차인지 (1부터 시작)'),
       ),
-      timeSlot: v.pipe(
-        v.picklist(['morning', 'lunch', 'afternoon', 'dinner', 'evening']),
-        v.description('일정 시간대'),
-      ),
+      timeSlot: v.pipe(v.picklist(TIME_SLOTS), v.description('일정 시간대')),
       title: v.pipe(v.string(), v.description('장소명 또는 일정 제목')),
       area: v.pipe(v.string(), v.description('지역명 (예: 난바/도톤보리, 우메다)')),
       estimatedCostKrw: v.pipe(

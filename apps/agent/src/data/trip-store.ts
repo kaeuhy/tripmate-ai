@@ -1,23 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export type ScheduleItem = {
-  id: string;
-  day: number;
-  timeSlot: 'morning' | 'lunch' | 'afternoon' | 'dinner' | 'evening';
-  title: string;
-  area: string;
-  estimatedCostKrw: number;
-  notes?: string;
-};
+import type { CreateScheduleItemInput, ScheduleItem, TripPlan } from '@tripmate/shared';
 
-export type TripPlan = {
-  tripId: string;
-  destination: string;
-  budgetKrw: number | null;
-  items: ScheduleItem[];
-  updatedAt: string;
-};
+export type { CreateScheduleItemInput, ScheduleItem, TripPlan };
 
 const STORE_PATH = '.flue/trips.json';
 

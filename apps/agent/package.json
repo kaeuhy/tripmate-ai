@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@flue/runtime": "latest",
+    "@tripmate/shared": "workspace:*",
     "valibot": "latest"
   },
   "devDependencies": {
