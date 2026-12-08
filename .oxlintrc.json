@@ -21,5 +21,15 @@
       }
     ]
   },
+  "overrides": [
+    {
+      "files": ["apps/api/**/*.ts"],
+      "rules": {
+        "typescript/consistent-type-imports": "off",
+        "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+        "import/no-unassigned-import": "off"
+      }
+    }
+  ],
   "ignorePatterns": ["dist/**", "node_modules/**", ".flue/**", "docs/**"]
 }

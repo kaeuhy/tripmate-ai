@@ -6,11 +6,17 @@
     "agent:chat": "pnpm --filter @tripmate/agent chat",
     "agent:run": "pnpm --filter @tripmate/agent run",
     "agent:typecheck": "pnpm --filter @tripmate/agent typecheck",
-    "check": "pnpm lint && pnpm format:check && pnpm agent:typecheck",
+    "api:build": "pnpm --filter @tripmate/api build",
+    "api:dev": "pnpm --filter @tripmate/api dev",
+    "api:typecheck": "pnpm --filter @tripmate/api typecheck",
+    "check": "pnpm lint && pnpm format:check && pnpm shared:typecheck && pnpm agent:typecheck && pnpm api:typecheck",
+    "db:down": "docker compose down",
+    "db:up": "docker compose up -d",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
-    "lint:fix": "oxlint --fix"
+    "lint:fix": "oxlint --fix",
+    "shared:typecheck": "pnpm --filter @tripmate/shared typecheck"
   },
   "devDependencies": {
     "oxfmt": "^0.80.0",
