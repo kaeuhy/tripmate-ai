@@ -6,6 +6,7 @@ import { init, observe } from '@flue/runtime';
 import { sqlite, start } from '@flue/runtime/node';
 
 import { TripMateAgent } from './agents/tripmate.ts';
+import { applyOutputGuardrail } from './guardrails/output-guardrail.ts';
 
 // 터미널 인자에서 세션 ID를 가져오고(예: `pnpm agent:chat osaka-1`), 없으면 타임스탬프로 새 ID 생성
 // (실제 웹 서비스에서는 URL 파라미터나 DB의 tripId / userId가 이 자리에 들어옴)
@@ -55,7 +56,13 @@ try {
       // agent.read(): 비동기 LLM 턴 완료까지 대기 후 최종 응답 조회
       const receipt = await agent.dispatch(input);
       const reply = await agent.read(receipt);
-      stdout.write(`\r\x1b[2KAI  > ${reply.text}\n\n`);
+      const guarded = applyOutputGuardrail(reply.text);
+      if (guarded.blocked) {
+        stdout.write(
+          `\r\x1b[2K  [Guardrail 차단] category=${guarded.category} matched="${guarded.matched}"\n`,
+        );
+      }
+      stdout.write(`\r\x1b[2KAI  > ${guarded.text}\n\n`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       stdout.write(`\r\x1b[2K[오류] ${message}\n\n`);
