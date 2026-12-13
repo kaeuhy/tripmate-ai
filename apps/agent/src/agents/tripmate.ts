@@ -46,6 +46,7 @@ export function TripMateAgent({ id }: AgentProps) {
     getTripPlanTool,
     setTripBudgetTool,
     addScheduleItemTool,
+    removeScheduleItemTool,
     approvePendingItemTool,
     rejectPendingItemTool,
   } = createTripTools(id, {
@@ -58,6 +59,7 @@ export function TripMateAgent({ id }: AgentProps) {
   useTool(getTripPlanTool);
   useTool(setTripBudgetTool);
   useTool(addScheduleItemTool);
+  useTool(removeScheduleItemTool);
 
   // 조건부 Tool 마운트 — 보류 항목이 있고, 새 유저 메시지가 도착했을 때만 승인/거절 도구 언락
   const canDecidePendingItem =

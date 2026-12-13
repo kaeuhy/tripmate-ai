@@ -23,7 +23,7 @@ const OUTPUT_GUARDRAIL_RULES: readonly GuardrailRule[] = [
   {
     category: 'internal_tool',
     pattern:
-      /\b(search_places|get_trip_plan|set_trip_budget|add_schedule_item|approve_pending_item|reject_pending_item|activate_skill|itinerary-guide)\b/i,
+      /\b(search_places|get_trip_plan|set_trip_budget|add_schedule_item|remove_schedule_item|approve_pending_item|reject_pending_item|activate_skill|itinerary-guide)\b/i,
   },
   {
     category: 'system_prompt',
