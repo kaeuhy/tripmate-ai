@@ -29,6 +29,12 @@
         "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
         "import/no-unassigned-import": "off"
       }
+    },
+    {
+      "files": ["apps/web/**/*.tsx"],
+      "rules": {
+        "import/no-unassigned-import": "off"
+      }
     }
   ],
   "ignorePatterns": ["dist/**", "node_modules/**", ".flue/**", "docs/**"]
