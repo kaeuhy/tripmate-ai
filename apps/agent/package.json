@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "chat": "node --env-file=.env src/cli.ts",
+    "serve": "node --env-file=.env src/server.ts",
     "run": "flue run",
     "typecheck": "tsc --noEmit"
   },
