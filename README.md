@@ -7,7 +7,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Flue](https://img.shields.io/badge/Flue-Agent_Runtime-111827?style=flat-square)](https://flueframework.com/)
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?style=flat-square&logo=nestjs&logoColor=white)](https://nestjs.com/)
-[![React](https://img.shields.io/badge/React-Web-61DAFB?style=flat-square&logo=react&logoColor=111827)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-19_·_Vite-61DAFB?style=flat-square&logo=react&logoColor=111827)](https://react.dev/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
 
 </div>
@@ -16,62 +17,82 @@
 
 ## Overview
 
-**TripMate AI**는 목적지·기간·예산·취향만 입력하면 AI 에이전트가 장소를 탐색하고 일자별 일정을 구성하며, 예산 초과 여부를 실시간으로 점검해 최종 일정표(`itinerary.md`)까지 만들어 주는 오픈소스 여행 플래너입니다.
-
-## Core Capabilities
-
-| Capability                  | Description                                                                                   |
-| :-------------------------- | :-------------------------------------------------------------------------------------------- |
-| **Conversational Planning** | 자연어로 전체 일정을 생성하고, 특정 시간대나 장소만 정밀하게 부분 수정합니다.                 |
-| **Budget Guardrails**       | 일정 변경 시 예상 비용을 자동 집계하며, 예산 초과 변경은 사용자 승인 후 반영합니다.           |
-| **Route & Schedule Export** | 동선 효율을 고려해 일정을 정리하고, 일정표와 준비물 체크리스트를 `itinerary.md`로 내보냅니다. |
-| **Durable Sessions**        | 여행별 세션 컨텍스트를 유지해 여러 턴에 걸친 조건 합의와 수정 이력을 이어갑니다.              |
+**TripMate AI**는 목적지·기간·예산만 입력하면 AI 에이전트가 장소를 탐색하고 일자별 일정을 구성하며, 예산 초과 여부를 실시간으로 점검해 일정 보드 반영 및 최종 일정표(`itinerary.md`) 작성까지 도와주는 풀스택 AI 여행 플래너입니다.
 
 ## Architecture
 
-```text
-┌────────────────────────┐      HTTP / Stream      ┌──────────────────────────────┐
-│   apps/web (React)     │ ◀─────────────────────▶ │    apps/agent (Flue)         │
-│   Itinerary Board & UI │                         │    Harness · Tools · State   │
-└────────────────────────┘                         └──────────────┬───────────────┘
-                                                                  │ Tool Calling
-                                                                  ▼ (REST API)
-                                                   ┌──────────────────────────────┐
-                                                   │    apps/api (NestJS)         │
-                                                   │    Trips · Schedule · Budget │
-                                                   └──────────────┬───────────────┘
-                                                                  │
-                                                                  ▼
-                                                   ┌──────────────────────────────┐
-                                                   │          Data Store          │
-                                                   └──────────────────────────────┘
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/architecture-light.svg" />
+    <img src="./assets/architecture-dark.svg" alt="TripMate AI Full-Stack Architecture" width="100%" />
+  </picture>
+</p>
 
 ### Monorepo Layout
 
 ```text
 tripmate-ai/
 ├── apps/
-│   ├── agent/          # Flue AI Agent Runtime (Node.js · Google Gemini · Valibot)
-│   ├── api/            # NestJS REST API Server
-│   └── web/            # React Web Application
-└── packages/           # Shared Types & Validation Schemas
+│   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE Server · Google Gemini · Valibot)
+│   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL)
+│   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router
+└── packages/
+    └── shared/         # @tripmate/shared — agent / api / web 공용 도메인 타입·상수
 ```
+
+## Core Capabilities
+
+| Capability                      | Description                                                                                                                                |
+| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.           |
+| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다. |
+| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                        |
+| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                             |
 
 ## Quick Start
 
-> **Requires:** Node.js `>= 22.19.0`, pnpm `>= 11`, [Google AI Studio API Key](https://aistudio.google.com/apikey)
+> **Requires:** Node.js `>= 22.19.0`, pnpm `>= 11`, Docker, [Google AI Studio API Key](https://aistudio.google.com/apikey)
+
+### 1. 의존성 설치 및 환경 변수 설정
 
 ```bash
-# 1. Install dependencies
 pnpm install
 
-# 2. Configure environment variables
 cp apps/agent/.env.example apps/agent/.env
-# Set GEMINI_API_KEY in apps/agent/.env
+cp apps/api/.env.example apps/api/.env
+# apps/agent/.env 에 GEMINI_API_KEY 설정 (TRIPMATE_API_URL=http://localhost:3000)
+```
 
-# 3. Verify setup
-pnpm agent:typecheck
+### 2. 로컬 풀스택 실행
+
+```bash
+# 1) PostgreSQL 컨테이너 실행
+pnpm db:up
+
+# 2) 터미널 1 — NestJS API 서버 (:3000)
+pnpm api:dev
+
+# 3) 터미널 2 — Flue Agent HTTP/SSE 서버 (:3001)
+pnpm agent:serve
+
+# 4) 터미널 3 — React 웹 앱 (:5173)
+pnpm web:dev
+```
+
+브라우저에서 `http://localhost:5173`으로 접속합니다. (터미널 대화형 CLI만 실행하려면 `pnpm agent:chat`을 사용합니다.)
+
+### 3. 검증 및 테스트
+
+```bash
+# 린트 · 포맷 · 전체 패키지(shared/agent/api/web) 타입체크
+pnpm check
+
+# Agent 단위 테스트 (Axios 클라이언트 · 출력 가드레일 · HTTP/SSE 서버)
+node --test apps/agent/src/api/trips-api.test.ts apps/agent/src/guardrails/output-guardrail.test.ts apps/agent/src/http/chat-server.test.ts
+
+# 프론트엔드 프로덕션 빌드 확인
+pnpm web:build
 ```
 
 ## License
