@@ -36,7 +36,7 @@ tripmate-ai/
 ├── apps/
 │   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE Server · Google Gemini · Valibot)
 │   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL)
-│   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router
+│   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios
 └── packages/
     └── shared/         # @tripmate/shared — agent / api / web 공용 도메인 타입·상수
 ```
