@@ -13,6 +13,7 @@ import {
 } from '@flue/runtime';
 import { local } from '@flue/runtime/node';
 
+import { resolveLlmConfig } from '../llm/provider-config.ts';
 import { itineraryGuideSkill } from '../skills/itinerary-guide.ts';
 import { createTripTools, searchPlacesTool } from '../tools/trip-tools.ts';
 
@@ -22,7 +23,8 @@ import type { PendingOverBudgetItem } from '../tools/trip-tools.ts';
 
 // 매 LLM 턴 직전 실행되어 모델·상태·도구·스킬·샌드박스·System Prompt를 구성
 export function TripMateAgent({ id }: AgentProps) {
-  useModel('google/gemini-flash-lite-latest', { thinkingLevel: 'low' });
+  const llm = resolveLlmConfig();
+  useModel(llm.modelSpec, llm.useModelOptions);
 
   // 세션별 격리된 로컬 작업 폴더 부여 (내장 read/write/edit/bash/grep/glob 도구 자동 활성화)
   const safeSessionId = id.replaceAll(/[^a-zA-Z0-9_-]/g, '_');

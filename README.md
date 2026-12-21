@@ -34,7 +34,7 @@
 ```text
 tripmate-ai/
 ├── apps/
-│   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE Server · Google Gemini · Valibot)
+│   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE · Gemini / OpenAI-Compatible Ollama·vLLM · Valibot)
 │   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL)
 │   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios
 └── packages/
@@ -43,12 +43,13 @@ tripmate-ai/
 
 ## Core Capabilities
 
-| Capability                      | Description                                                                                                                                |
-| :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.           |
-| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다. |
-| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                        |
-| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                             |
+| Capability                      | Description                                                                                                                                   |
+| :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.              |
+| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다.    |
+| **Multi-Provider LLM Switch**   | 환경 변수(`LLM_PROVIDER`)만으로 Google Gemini와 OpenAI 호환 로컬 추론 서버(Ollama · vLLM `/v1/chat/completions`)를 코드 수정 없이 전환합니다. |
+| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                           |
+| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                                |
 
 ## Quick Start
 
@@ -62,6 +63,7 @@ pnpm install
 cp apps/agent/.env.example apps/agent/.env
 cp apps/api/.env.example apps/api/.env
 # apps/agent/.env 에 GEMINI_API_KEY 설정 (TRIPMATE_API_URL=http://localhost:3000)
+# 로컬 LLM(Ollama / vLLM) 전환 시: LLM_PROVIDER=openai-compatible, LLM_BASE_URL, LLM_MODEL 설정
 ```
 
 ### 2. 로컬 풀스택 실행
@@ -88,8 +90,8 @@ pnpm web:dev
 # 린트 · 포맷 · 전체 패키지(shared/agent/api/web) 타입체크
 pnpm check
 
-# Agent 단위 테스트 (Axios 클라이언트 · 출력 가드레일 · HTTP/SSE 서버)
-node --test apps/agent/src/api/trips-api.test.ts apps/agent/src/guardrails/output-guardrail.test.ts apps/agent/src/http/chat-server.test.ts
+# Agent 단위 테스트 (LLM 프로바이더 · Axios 클라이언트 · 출력 가드레일 · HTTP/SSE 서버)
+node --test apps/agent/src/llm/provider-config.test.ts apps/agent/src/api/trips-api.test.ts apps/agent/src/guardrails/output-guardrail.test.ts apps/agent/src/http/chat-server.test.ts
 
 # 프론트엔드 프로덕션 빌드 확인
 pnpm web:build

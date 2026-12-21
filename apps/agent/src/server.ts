@@ -5,10 +5,13 @@ import { sqlite, start } from '@flue/runtime/node';
 
 import { TripMateAgent } from './agents/tripmate.ts';
 import { createAgentServer } from './http/chat-server.ts';
+import { registerConfiguredLlmProvider } from './llm/provider-config.ts';
 
 import type { ChatRunner } from './http/chat-server.ts';
 
 mkdirSync('.flue', { recursive: true });
+
+const llmConfig = registerConfiguredLlmProvider();
 
 const flue = await start({
   agents: [TripMateAgent],
@@ -63,7 +66,9 @@ const port = Number(process.env.AGENT_PORT ?? 3001);
 const server = createAgentServer(runner);
 
 server.listen(port, () => {
-  console.log(`[TripMate Agent HTTP/SSE] listening on http://localhost:${port}`);
+  console.log(
+    `[TripMate Agent HTTP/SSE] listening on http://localhost:${port} (llm=${llmConfig.modelSpec})`,
+  );
 });
 
 async function shutdown(signal: string): Promise<void> {

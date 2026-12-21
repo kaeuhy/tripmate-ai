@@ -7,12 +7,15 @@ import { sqlite, start } from '@flue/runtime/node';
 
 import { TripMateAgent } from './agents/tripmate.ts';
 import { applyOutputGuardrail } from './guardrails/output-guardrail.ts';
+import { registerConfiguredLlmProvider } from './llm/provider-config.ts';
 
 // 터미널 인자에서 세션 ID를 가져오고(예: `pnpm agent:chat osaka-1`), 없으면 타임스탬프로 새 ID 생성
 // (실제 웹 서비스에서는 URL 파라미터나 DB의 tripId / userId가 이 자리에 들어옴)
 const sessionId = process.argv[2] || `trip-${Date.now()}`;
 
 mkdirSync('.flue', { recursive: true });
+
+const llmConfig = registerConfiguredLlmProvider();
 
 // Flue 런타임 부팅 — db는 서비스 DB가 아닌 에이전트 대화·상태 저장소
 // 생략 시 인메모리(:memory:)로 동작하며, 운영 환경에선 Postgres/Redis 등 어댑터로 교체 가능
@@ -39,7 +42,7 @@ observe((event) => {
 const agent = init(TripMateAgent, { id: sessionId });
 const rl = createInterface({ input: stdin, output: stdout });
 
-console.log(`\n[TripMate AI] 세션 ID: ${sessionId} (종료: exit)\n`);
+console.log(`\n[TripMate AI] 세션 ID: ${sessionId} | 모델: ${llmConfig.modelSpec} (종료: exit)\n`);
 
 try {
   while (true) {
