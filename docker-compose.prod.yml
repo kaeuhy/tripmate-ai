@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tripmate-prod-postgres
+    restart: unless-stopped
+    # 외부 인터넷(0.0.0.0)에는 비노출하고 호스트 루프백(127.0.0.1)에만 바인딩 (SSH 터널링 전용)
+    ports:
+      - '127.0.0.1:${DB_BIND_PORT:-5432}:5432'
+    environment:
+      POSTGRES_USER: ${DB_USER:-tripmate}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 환경 변수를 설정하세요}
+      POSTGRES_DB: ${DB_NAME:-tripmate}
+    volumes:
+      - tripmate_prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-tripmate} -d ${DB_NAME:-tripmate}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: tripmate-prod-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-tripmate}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 환경 변수를 설정하세요}
+      DB_NAME: ${DB_NAME:-tripmate}
+
+  agent:
+    build:
+      context: .
+      dockerfile: apps/agent/Dockerfile
+    container_name: tripmate-prod-agent
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      AGENT_PORT: 3001
+      TRIPMATE_API_URL: http://api:3000
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    volumes:
+      - tripmate_prod_flue_data:/app/apps/agent/.flue
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: tripmate-prod-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      agent:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-80}:80'
+
+volumes:
+  tripmate_prod_pgdata:
+  tripmate_prod_flue_data:

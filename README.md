@@ -9,6 +9,8 @@
 [![NestJS](https://img.shields.io/badge/NestJS-API-E0234E?style=flat-square&logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![React](https://img.shields.io/badge/React-19_·_Vite-61DAFB?style=flat-square&logo=react&logoColor=111827)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Nginx](https://img.shields.io/badge/Nginx-Reverse_Proxy-009639?style=flat-square&logo=nginx&logoColor=white)](https://nginx.org/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
 
 </div>
@@ -34,22 +36,27 @@
 ```text
 tripmate-ai/
 ├── apps/
-│   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE · Gemini / OpenAI-Compatible Ollama·vLLM · Valibot)
-│   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL)
-│   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios
-└── packages/
-    └── shared/         # @tripmate/shared — agent / api / web 공용 도메인 타입·상수
+│   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE · Gemini / OpenAI-Compatible Ollama·vLLM · Valibot · Dockerfile)
+│   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL · Dockerfile)
+│   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios (Nginx Multi-stage Dockerfile)
+├── packages/
+│   └── shared/         # @tripmate/shared — agent / api / web 공용 도메인 타입·상수
+├── nginx/
+│   └── default.conf    # SPA try_files · 캐시 분리 · /api REST · /agent SSE 무버퍼링 리버스 프록시
+├── docker-compose.yml       # 로컬 개발용 PostgreSQL 17
+└── docker-compose.prod.yml  # Nginx + API + Agent + PostgreSQL(127.0.0.1:5432 SSH 터널 전용) 통합 배포 스택
 ```
 
 ## Core Capabilities
 
-| Capability                      | Description                                                                                                                                   |
-| :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.              |
-| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다.    |
-| **Multi-Provider LLM Switch**   | 환경 변수(`LLM_PROVIDER`)만으로 Google Gemini와 OpenAI 호환 로컬 추론 서버(Ollama · vLLM `/v1/chat/completions`)를 코드 수정 없이 전환합니다. |
-| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                           |
-| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                                |
+| Capability                      | Description                                                                                                                                                                                     |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.                                                                |
+| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다.                                                      |
+| **Multi-Provider LLM Switch**   | 환경 변수(`LLM_PROVIDER`)만으로 Google Gemini와 OpenAI 호환 로컬 추론 서버(Ollama · vLLM `/v1/chat/completions`)를 코드 수정 없이 전환합니다.                                                   |
+| **Containerized Nginx Stack**   | Multi-stage `Dockerfile` 3종 + `Nginx` 리버스 프록시(`try_files`, 캐시 분리, SSE `proxy_buffering off`) + PostgreSQL `127.0.0.1:5432` 루프백 격리(SSH 터널링 전용) 및 볼륨 영속화를 제공합니다. |
+| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                                                                             |
+| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                                                                                  |
 
 ## Quick Start
 
@@ -84,7 +91,19 @@ pnpm web:dev
 
 브라우저에서 `http://localhost:5173`으로 접속합니다. (터미널 대화형 CLI만 실행하려면 `pnpm agent:chat`을 사용합니다.)
 
-### 3. 검증 및 테스트
+### 3. Docker Compose + Nginx 통합 실행 (운영 동일 구조)
+
+```bash
+cp .env.prod.example .env.prod
+# .env.prod 에 DB_PASSWORD 및 GEMINI_API_KEY (또는 LLM_PROVIDER=openai-compatible 설정) 입력
+
+docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
+```
+
+- 기본 포트(`WEB_PORT=8080`) 기준 `http://localhost:8080` 단일 진입점으로 SPA(`/`) · NestJS(`/api/*`) · Flue SSE(`/agent/*`)가 Same-Origin으로 동작합니다.
+- PostgreSQL은 `127.0.0.1:${DB_BIND_PORT:-5432}` 루프백 전용으로 바인딩되어 외부 인터넷에서는 차단되며, 운영 서버 조회 시 `ssh -L 5432:127.0.0.1:5432 user@<vm-ip>`(또는 Bastion 경유 2-hop 터널링)로 접속합니다.
+
+### 4. 검증 및 테스트
 
 ```bash
 # 린트 · 포맷 · 전체 패키지(shared/agent/api/web) 타입체크
