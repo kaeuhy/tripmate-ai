@@ -1,0 +1,62 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: tripmate-gcp-api
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: ${DB_HOST:?Private DB 내부 IP(DB_HOST)를 설정하세요}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-tripmate}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 환경 변수를 설정하세요}
+      DB_NAME: ${DB_NAME:-tripmate}
+
+  agent:
+    build:
+      context: .
+      dockerfile: apps/agent/Dockerfile
+    container_name: tripmate-gcp-agent
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      AGENT_PORT: 3001
+      TRIPMATE_API_URL: http://api:3000
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    volumes:
+      - tripmate_gcp_flue_data:/app/apps/agent/.flue
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: tripmate-gcp-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      agent:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-80}:80'
+
+volumes:
+  tripmate_gcp_flue_data:
