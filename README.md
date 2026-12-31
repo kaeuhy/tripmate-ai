@@ -11,6 +11,8 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Nginx](https://img.shields.io/badge/Nginx-Reverse_Proxy-009639?style=flat-square&logo=nginx&logoColor=white)](https://nginx.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?style=flat-square&logo=githubactions&logoColor=white)](https://github.com/features/actions)
+[![Grafana](https://img.shields.io/badge/Grafana-Loki_·_Prometheus-F46800?style=flat-square&logo=grafana&logoColor=white)](https://grafana.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](./LICENSE)
 
 </div>
@@ -35,6 +37,8 @@
 
 ```text
 tripmate-ai/
+├── .github/workflows/
+│   └── ci-cd.yml       # GitHub Actions CI(린트·테스트·빌드) → GHCR 병렬 푸시 → GCP 무빌드 SSH 배포
 ├── apps/
 │   ├── agent/          # Flue AI Agent Runtime (CLI & HTTP/SSE · Gemini / OpenAI-Compatible Ollama·vLLM · Valibot · Dockerfile)
 │   ├── api/            # NestJS REST API Server (TypeORM · PostgreSQL · Dockerfile)
@@ -44,19 +48,21 @@ tripmate-ai/
 ├── nginx/
 │   └── default.conf    # SPA try_files · 캐시 분리 · /api REST · /agent SSE 무버퍼링 리버스 프록시
 ├── docker-compose.yml       # 로컬 개발용 PostgreSQL 17
-└── docker-compose.prod.yml  # Nginx + API + Agent + PostgreSQL(127.0.0.1:5432 SSH 터널 전용) 통합 배포 스택
+├── docker-compose.prod.yml  # 로컬 통합 배포 스택 (Nginx + API + Agent + PostgreSQL 루프백 격리)
+└── docker-compose.gcp.yml   # GCP 3-티어 배포 스택 (App VM → VPC Private DB 내부 IP 연동)
 ```
 
 ## Core Capabilities
 
-| Capability                      | Description                                                                                                                                                                                     |
-| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conversational SSE Planning** | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.                                                                |
-| **Budget Guardrails**           | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다.                                                      |
-| **Multi-Provider LLM Switch**   | 환경 변수(`LLM_PROVIDER`)만으로 Google Gemini와 OpenAI 호환 로컬 추론 서버(Ollama · vLLM `/v1/chat/completions`)를 코드 수정 없이 전환합니다.                                                   |
-| **Containerized Nginx Stack**   | Multi-stage `Dockerfile` 3종 + `Nginx` 리버스 프록시(`try_files`, 캐시 분리, SSE `proxy_buffering off`) + PostgreSQL `127.0.0.1:5432` 루프백 격리(SSH 터널링 전용) 및 볼륨 영속화를 제공합니다. |
-| **Output & Timeout Guardrails** | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                                                                             |
-| **Route & Schedule Export**     | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                                                                                  |
+| Capability                         | Description                                                                                                                                                                                  |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Conversational SSE Planning**    | 브라우저 채팅에서 `HTTP POST + SSE`로 실시간 Tool 실행 상태와 응답을 스트리밍하며, 완료 즉시 왼쪽 일정 보드가 자동 동기화됩니다.                                                             |
+| **Budget Guardrails**              | 일정 추가 시 예상 비용을 자동 집계하며, 예산 초과 항목은 즉시 저장하지 않고 사용자 승인(`usePersistentState` + 조건부 Tool) 후 반영합니다.                                                   |
+| **Multi-Provider LLM Switch**      | 환경 변수(`LLM_PROVIDER`)만으로 Google Gemini와 OpenAI 호환 로컬 추론 서버(Ollama · vLLM `/v1/chat/completions`)를 코드 수정 없이 전환합니다.                                                |
+| **GCP VPC & Containerized Stack**  | Multi-stage `Dockerfile` 3종 + `Nginx` 리버스 프록시(`try_files`, 캐시 분리, SSE `proxy_buffering off`) + Private DB(`External IP: None`) · Bastion 2-hop SSH 터널링 격리 구조를 제공합니다. |
+| **CI/CD & Isolated Observability** | GitHub Actions + GHCR 무빌드 배포 파이프라인을 운영하며, 별도 관측 VM(`tripmate-obs`) 기반 **Grafana · Loki(JSON 구조화 로그) · Prometheus(`/metrics`)** 중앙 관측으로 확장합니다.           |
+| **Output & Timeout Guardrails**    | 2계층 출력 가드레일(시스템 프롬프트 + 정규식 필터)과 10초 지연 안내 / 30초 타임아웃 `abort` 예외 처리를 제공합니다.                                                                          |
+| **Route & Schedule Export**        | `itinerary-guide` 스킬과 격리된 샌드박스(`useSandbox`)를 통해 동선 정리 및 `itinerary.md` 일정표를 생성합니다.                                                                               |
 
 ## Quick Start
 
@@ -110,7 +116,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 pnpm check
 
 # Agent 단위 테스트 (LLM 프로바이더 · Axios 클라이언트 · 출력 가드레일 · HTTP/SSE 서버)
-node --test apps/agent/src/llm/provider-config.test.ts apps/agent/src/api/trips-api.test.ts apps/agent/src/guardrails/output-guardrail.test.ts apps/agent/src/http/chat-server.test.ts
+pnpm test
 
 # 프론트엔드 프로덕션 빌드 확인
 pnpm web:build

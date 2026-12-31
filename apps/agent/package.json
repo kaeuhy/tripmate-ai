@@ -7,6 +7,7 @@
     "chat": "node --env-file=.env src/cli.ts",
     "serve": "node --env-file=.env src/server.ts",
     "run": "flue run",
+    "test": "node --test 'src/**/*.test.ts'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
