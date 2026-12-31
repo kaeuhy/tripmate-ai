@@ -21,7 +21,7 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1(@modelcontextprotocol/sdk@1.30.0(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.0)(zod@4.6.7)
       '@flue/runtime':
-        specifier: latest
+        specifier: 2.3.1
         version: 2.3.1(@modelcontextprotocol/sdk@1.30.0(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(typescript@5.9.3)(ws@8.23.0)(zod@4.6.7)
       '@tripmate/shared':
         specifier: workspace:*
@@ -30,11 +30,11 @@ importers:
         specifier: ^1.22.0
         version: 1.22.0
       valibot:
-        specifier: latest
+        specifier: 1.6.0
         version: 1.6.0(typescript@5.9.3)
     devDependencies:
       '@flue/cli':
-        specifier: latest
+        specifier: 2.3.1
         version: 2.3.1(@babel/core@8.1.3)(@babel/runtime@7.29.15)(@cloudflare/workers-types@5.20261127.1)(@modelcontextprotocol/client@2.0.0)(@modelcontextprotocol/sdk@1.30.0(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@modelcontextprotocol/server@2.0.0)(@smithy/signature-v4@5.7.5)(@types/node@24.19.4)(esbuild@0.28.2)(google-auth-library@10.9.1)(hono@4.13.23)(jiti@2.7.0)(react@19.3.1)(rolldown@1.3.4)(terser@5.51.4)(typescript@5.9.3)(ws@8.23.0)(yaml@2.9.1)(zod@4.6.7)
       '@types/node':
         specifier: ^24.0.0

@@ -17,6 +17,7 @@
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
+    "prepare": "node -e \"if (require('node:fs').existsSync('.git')) require('node:child_process').spawnSync('git', ['config', 'core.hooksPath', '.githooks'])\"",
     "shared:build": "pnpm --filter @tripmate/shared build",
     "shared:typecheck": "pnpm --filter @tripmate/shared typecheck",
     "test": "pnpm --filter @tripmate/agent test",
