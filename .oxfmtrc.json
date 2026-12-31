@@ -7,7 +7,14 @@
   "singleQuote": true,
   "trailingComma": "all",
   "endOfLine": "lf",
-  "ignorePatterns": ["pnpm-lock.yaml", "dist/**", ".flue/**", "docs/**"],
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "dist/**",
+    ".flue/**",
+    "docs/PLAN.md",
+    "docs/*.html",
+    "docs/.archify/**"
+  ],
   "sortImports": {
     "newlinesBetween": true,
     "order": "asc",

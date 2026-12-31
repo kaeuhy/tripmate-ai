@@ -45,6 +45,7 @@ tripmate-ai/
 │   └── web/            # React 19 + Vite + Tailwind CSS v4 + TanStack Query + React Router + Axios (Nginx Multi-stage Dockerfile)
 ├── packages/
 │   └── shared/         # @tripmate/shared — agent / api / web 공용 도메인 타입·상수
+├── docs/runbooks/      # 운영·유지보수 매뉴얼 (GCP 3-티어 구축 · SSH/DB · CI/CD 롤백 · 트러블슈팅 · 비용/보안)
 ├── nginx/
 │   └── default.conf    # SPA try_files · 캐시 분리 · /api REST · /agent SSE 무버퍼링 리버스 프록시
 ├── docker-compose.yml       # 로컬 개발용 PostgreSQL 17
@@ -121,6 +122,16 @@ pnpm test
 # 프론트엔드 프로덕션 빌드 확인
 pnpm web:build
 ```
+
+## Operations Runbooks
+
+실제 GCP 3-티어 구축·운영 과정에서 검증한 인수인계용 매뉴얼은 [docs/runbooks/](./docs/runbooks/README.md)에 정리되어 있습니다.
+
+- [01. GCP 3-티어 인프라 구축](./docs/runbooks/01-gcp-infra-setup.md)
+- [02. SSH 키 격리 · Bastion 터널링 · DB 접속](./docs/runbooks/02-ssh-and-db-access.md)
+- [03. GitHub Actions · GHCR 배포 & 롤백](./docs/runbooks/03-cicd-deploy-and-rollback.md)
+- [04. 장애 대응 & 트러블슈팅 치트시트](./docs/runbooks/04-troubleshooting-runbook.md)
+- [05. 비용 통제 & 보안 체크리스트](./docs/runbooks/05-cost-and-security-checklist.md)
 
 ## License
 
