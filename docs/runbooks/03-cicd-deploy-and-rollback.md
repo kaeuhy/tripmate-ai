@@ -4,6 +4,27 @@ GitHub Actions에서 테스트와 Docker 빌드를 끝내고 **GHCR(`ghcr.io`)**
 
 ---
 
+## 0. 브랜치 전략 · 보호 규칙 & 머지 정책
+
+```text
+[<type>/<kebab-summary>] ── PR (Verify + Rebase) ──▶ [develop] (통합·검증)
+                                                          │
+                                              PR (Verify + Rebase)
+                                                          ▼
+                                                       [main] ── 자동 GHCR 빌드 & GCP 배포
+                                              (main · develop 모두 직접 Push / Force Push 차단)
+```
+
+- **브랜치 네이밍 규칙:** `<type>/<kebab-summary>`
+  - 허용 `<type>`: `feat`, `fix`, `refactor`, `docs`, `chore`, `ci`, `hotfix`
+  - 예시: `feat/observability-logging`, `fix/ci-shared-build`, `docs/ops-runbooks`, `chore/branch-strategy`
+- **이중 보호 정책:**
+  - **원격 (GitHub Branch Protection):** `main` · `develop` 모두 관리자 포함 직접 Push/Force Push 차단(`enforce_admins: true`), PR 필수(`approvals: 0`), `Verify` 체크 통과 필수, 머지 방식은 **Rebase and merge** 통일
+  - **로컬 ([.githooks/pre-push](../../.githooks/pre-push)):** `pnpm install` 시 `prepare` 스크립트가 `core.hooksPath`를 자동 활성화해 `main`/`develop` 직접 푸시 및 브랜치명 규칙 위반을 로컬에서 선차단
+- **주의 (`develop → main` Rebase 머지 시):** GitHub의 Rebase and Merge는 커밋 해시(SHA)를 새로 작성하므로, 릴리스 직후 `develop`과 `main`의 SHA가 달라져 다음 PR에서 이전 커밋이 다시 보일 수 있습니다. 충돌이 누적되면 `main` 기준 새 브랜치에서 동기화 PR을 열거나 `develop → main`만 Merge Commit 허용을 검토하세요.
+
+---
+
 ## 1. 파이프라인 구조 ([.github/workflows/ci-cd.yml](../../.github/workflows/ci-cd.yml))
 
 ```text
@@ -82,13 +103,15 @@ docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
    curl -fsS http://127.0.0.1/agent/health && echo "OK"
    ```
 
-### 방법 B. Git Revert 후 자동 재배포 (권장 영구 복구)
+### 방법 B. Git Revert PR 후 자동 재배포 (권장 영구 복구)
 
-VM에서 급한 불을 끈 뒤, 반드시 Git 이력도 되돌려 다음 Push 때 문제가 재발하지 않게 합니다.
+VM에서 급한 불을 끈 뒤, 반드시 Git 이력도 되돌려 다음 배포 때 문제가 재발하지 않게 합니다. (`main` 직접 푸시가 차단되어 있으므로 `hotfix/` 브랜치에서 PR로 머지합니다.)
 
 ```bash
+git checkout -b hotfix/revert-broken-release origin/main
 git revert <문제커밋SHA>
-git push origin main
+git push -u origin hotfix/revert-broken-release
+# GitHub에서 main 대상 PR 생성 -> Verify 통과 후 머지 (동일 변경을 develop에도 반영)
 ```
 
 > **주의 — 코드 롤백 ≠ DB 스키마 롤백:** 현재 `apps/api`는 개발 편의를 위해 TypeORM `synchronize: true`가 활성화되어 있습니다. 테이블/컬럼을 변경하는 커밋을 배포한 뒤 코드만 이전 SHA로 되돌리면 부팅 오류나 데이터 불일치가 발생할 수 있으므로, 스키마 변경 배포 전에는 반드시 Private DB 백업(`pg_dump`)을 먼저 수행하세요.

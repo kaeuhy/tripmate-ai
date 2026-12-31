@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# main / develop 직접 push 차단 및 <type>/<kebab-summary> 브랜치 네이밍 강제
+ALLOWED_BRANCH_REGEX='^(feat|fix|refactor|docs|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$'
+ZERO_SHA='0000000000000000000000000000000000000000'
+
+while read -r local_ref local_sha remote_ref _remote_sha; do
+  # 태그 push나 원격 브랜치 삭제는 검사 제외
+  if [[ "$remote_ref" != refs/heads/* ]] || [[ "$local_sha" == "$ZERO_SHA" ]]; then
+    continue
+  fi
+
+  branch_name="${remote_ref#refs/heads/}"
+
+  if [[ "$branch_name" == "main" || "$branch_name" == "develop" ]]; then
+    echo "[pre-push 차단] '$branch_name' 브랜치로의 직접 push는 금지되어 있습니다." >&2
+    echo "작업 브랜치(예: feat/observability-logging)에서 push 후 PR로 병합하세요." >&2
+    exit 1
+  fi
+
+  if [[ ! "$branch_name" =~ $ALLOWED_BRANCH_REGEX ]]; then
+    echo "[pre-push 차단] 브랜치명 '$branch_name'이 규칙에 맞지 않습니다." >&2
+    echo "형식: <type>/<kebab-summary> (허용 type: feat, fix, refactor, docs, chore, ci, hotfix)" >&2
+    echo "예시: feat/observability-logging, fix/ci-shared-build, chore/branch-strategy" >&2
+    exit 1
+  fi
+done
