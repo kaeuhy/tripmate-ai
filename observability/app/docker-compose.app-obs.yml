@@ -1,0 +1,42 @@
+# CI/CD 앱 재배포(--remove-orphans)와 완전히 격리된 독립 Compose 프로젝트
+name: tripmate-app-obs
+
+services:
+  alloy:
+    image: grafana/alloy:v1.7.5
+    container_name: tripmate-gcp-alloy
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      LOKI_PUSH_URL: http://${OBS_PRIVATE_IP:?tripmate-obs 내부 IP(OBS_PRIVATE_IP)를 설정하세요}:${LOKI_PORT:-3100}/loki/api/v1/push
+    command:
+      - run
+      - --disable-reporting
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - tripmate_app_alloy_data:/var/lib/alloy/data
+
+  node_exporter:
+    image: prom/node-exporter:v1.9.0
+    container_name: tripmate-gcp-node-exporter
+    restart: unless-stopped
+    mem_limit: 64m
+    pid: host
+    ports:
+      # VPC 내부 Prometheus 스크랩 전용 (GCP 방화벽 obs -> app만 허용)
+      - '${NODE_EXPORTER_PORT:-9100}:9100'
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc|run|var/lib/docker/.+)($$|/)'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro,rslave
+
+volumes:
+  tripmate_app_alloy_data:
