@@ -1,5 +1,7 @@
 import { create, isAxiosError } from 'axios';
 
+import { createClientRequestId } from '@/lib/request-id';
+
 function extractErrorMessage(data: unknown, status?: number): string {
   if (data && typeof data === 'object' && 'message' in data) {
     const message = (data as { message?: unknown }).message;
@@ -17,6 +19,13 @@ export const apiClient = create({
   headers: {
     'Content-Type': 'application/json',
   },
+});
+
+apiClient.interceptors.request.use((config) => {
+  if (!config.headers.has('X-Request-Id')) {
+    config.headers.set('X-Request-Id', createClientRequestId());
+  }
+  return config;
 });
 
 apiClient.interceptors.response.use(

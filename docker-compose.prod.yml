@@ -29,11 +29,23 @@ services:
         condition: service_healthy
     environment:
       PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-tripmate}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 환경 변수를 설정하세요}
       DB_NAME: ${DB_NAME:-tripmate}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   agent:
     build:
@@ -46,6 +58,7 @@ services:
         condition: service_started
     environment:
       AGENT_PORT: 3001
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       TRIPMATE_API_URL: http://api:3000
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -79,6 +92,8 @@ services:
         condition: service_healthy
     ports:
       - '${WEB_PORT:-80}:80'
+      # 로컬 프로덕션 테스트용 메트릭 포트 (호스트 루프백 전용)
+      - '127.0.0.1:${METRICS_PORT:-9113}:9113'
 
 volumes:
   tripmate_prod_pgdata:
