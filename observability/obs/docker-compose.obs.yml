@@ -1,0 +1,70 @@
+name: tripmate-obs
+
+services:
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: tripmate-obs-loki
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ['-config.file=/etc/loki/local-config.yaml']
+    ports:
+      # VPC 내부 Alloy 푸시 전용 (tripmate-obs는 External IP: None 폐쇄망 운영)
+      - '${LOKI_PORT:-3100}:3100'
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml:ro
+      - tripmate_obs_loki_data:/loki
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: tripmate-obs-prometheus
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      APP_PRIVATE_IP: ${APP_PRIVATE_IP:?tripmate-app 내부 IP(APP_PRIVATE_IP)를 설정하세요}
+      PROMETHEUS_RETENTION_TIME: ${PROMETHEUS_RETENTION_TIME:-7d}
+      PROMETHEUS_RETENTION_SIZE: ${PROMETHEUS_RETENTION_SIZE:-2GB}
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        sed "s/__APP_PRIVATE_IP__/$${APP_PRIVATE_IP}/g" /etc/prometheus/prometheus.yml.tmpl > /tmp/prometheus.yml
+        exec /bin/prometheus \
+          --config.file=/tmp/prometheus.yml \
+          --storage.tsdb.path=/prometheus \
+          --storage.tsdb.retention.time="$${PROMETHEUS_RETENTION_TIME}" \
+          --storage.tsdb.retention.size="$${PROMETHEUS_RETENTION_SIZE}" \
+          --web.console.libraries=/usr/share/prometheus/console_libraries \
+          --web.console.templates=/usr/share/prometheus/consoles
+    ports:
+      # 루프백 전용 (Bastion 2-hop SSH 터널링으로 Targets UI 직접 확인 시 사용)
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    volumes:
+      - ./prometheus.yml.tmpl:/etc/prometheus/prometheus.yml.tmpl:ro
+      - tripmate_obs_prom_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: tripmate-obs-grafana
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      - loki
+      - prometheus
+    ports:
+      # 호스트 루프백 전용 (Bastion 경유 ssh -J -L 3000:127.0.0.1:3000 접속)
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD 환경 변수를 설정하세요}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      # External IP: None 폐쇄망에서 외부 버전 체크·텔레메트리 지연 방지
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - tripmate_obs_grafana_data:/var/lib/grafana
+
+volumes:
+  tripmate_obs_loki_data:
+  tripmate_obs_prom_data:
+  tripmate_obs_grafana_data:

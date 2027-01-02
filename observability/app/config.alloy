@@ -1,0 +1,70 @@
+// Docker 소켓에서 실행 중인 컨테이너 목록 자동 탐색
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// tripmate-gcp-(web|api|agent) 컨테이너만 선별하고 저카디널리티 service 라벨 부여
+discovery.relabel "tripmate_containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "^/tripmate-gcp-(web|api|agent)$"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "^/tripmate-gcp-web$"
+    target_label  = "service"
+    replacement   = "nginx"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "^/tripmate-gcp-api$"
+    target_label  = "service"
+    replacement   = "api"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "^/tripmate-gcp-agent$"
+    target_label  = "service"
+    replacement   = "agent"
+  }
+}
+
+// 선별된 앱 컨테이너의 stdout/stderr 로그 수집
+loki.source.docker "tripmate" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.tripmate_containers.output
+  forward_to = [loki.process.parse_json.receiver]
+}
+
+// JSON 본문에서 저카디널리티 level만 라벨로 승격 (requestId·sessionId 등은 JSON 본문에 유지)
+loki.process "parse_json" {
+  stage.json {
+    expressions = {
+      level = "level",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  forward_to = [loki.write.obs_loki.receiver]
+}
+
+// VPC 내부 IP로 tripmate-obs Loki에 로그 푸시 (obs 중지 시 메모리 누수 방지용 재시도 상한)
+loki.write "obs_loki" {
+  endpoint {
+    url                 = sys.env("LOKI_PUSH_URL")
+    min_backoff_period  = "1s"
+    max_backoff_period  = "1m"
+    max_backoff_retries = 5
+  }
+}
