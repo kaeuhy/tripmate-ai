@@ -4,17 +4,33 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "logger": [
+        "./dist/logger.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./logger": {
+      "types": "./dist/logger.d.ts",
+      "default": "./dist/logger.js"
     }
   },
   "scripts": {
     "build": "tsc",
+    "test": "node --test 'test/**/*.test.mts'",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "pino": "^10.4.0"
+  },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "typescript": "^5.8.0"
   }
 }

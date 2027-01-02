@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { AxiosError } from 'axios';
 
+import { runWithRequestId } from '../observability/request-context.ts';
+
 import { TripApiError, tripApiClient } from './client.ts';
 import { addScheduleItem, getTripPlan, removeScheduleItem, setTripBudget } from './trips-api.ts';
 
@@ -184,6 +186,32 @@ describe('trips-api & client', () => {
         return true;
       },
     );
+  });
+
+  it('runWithRequestId 컨텍스트 안에서는 API 요청에 X-Request-Id 헤더를 자동 전파한다', async () => {
+    let capturedHeader: unknown;
+
+    setMockAdapter(async (config) => {
+      capturedHeader = config.headers.get('X-Request-Id');
+      return {
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+        data: {
+          tripId: 'osaka-1',
+          destination: '오사카',
+          budgetKrw: 500_000,
+          items: [],
+          updatedAt: '2026-12-13T00:00:00.000Z',
+          totalCostKrw: 0,
+          remainingBudgetKrw: 500_000,
+        },
+      };
+    });
+
+    await runWithRequestId('client-trace-999', () => getTripPlan('osaka-1'));
+    assert.equal(capturedHeader, 'client-trace-999');
   });
 
   it('네트워크 연결 실패 시 NETWORK_ERROR를 반환한다', async () => {

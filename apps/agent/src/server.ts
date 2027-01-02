@@ -6,6 +6,7 @@ import { sqlite, start } from '@flue/runtime/node';
 import { TripMateAgent } from './agents/tripmate.ts';
 import { createAgentServer } from './http/chat-server.ts';
 import { registerConfiguredLlmProvider } from './llm/provider-config.ts';
+import { agentLogger } from './observability/logger.ts';
 
 import type { ChatRunner } from './http/chat-server.ts';
 
@@ -66,13 +67,14 @@ const port = Number(process.env.AGENT_PORT ?? 3001);
 const server = createAgentServer(runner);
 
 server.listen(port, () => {
-  console.log(
-    `[TripMate Agent HTTP/SSE] listening on http://localhost:${port} (llm=${llmConfig.modelSpec})`,
+  agentLogger.info(
+    { port, llmProvider: llmConfig.provider, llmModel: llmConfig.modelSpec },
+    'TripMate Agent HTTP/SSE server listening',
   );
 });
 
 async function shutdown(signal: string): Promise<void> {
-  console.log(`\n[TripMate Agent] ${signal} 수신 — 서버를 종료합니다.`);
+  agentLogger.info({ signal }, 'Shutdown signal received; closing Agent server');
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });

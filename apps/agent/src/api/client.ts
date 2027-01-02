@@ -1,5 +1,7 @@
 import { create, isAxiosError } from 'axios';
 
+import { getCurrentRequestId } from '../observability/request-context.ts';
+
 export type TripApiErrorCode = 'CONFIG_ERROR' | 'HTTP_ERROR' | 'NETWORK_ERROR' | 'TIMEOUT';
 
 export class TripApiError extends Error {
@@ -55,6 +57,10 @@ export const tripApiClient = create({
 
 tripApiClient.interceptors.request.use((config) => {
   config.baseURL = getApiBaseUrl();
+  const requestId = getCurrentRequestId();
+  if (requestId && !config.headers.has('X-Request-Id')) {
+    config.headers.set('X-Request-Id', requestId);
+  }
   return config;
 });
 
