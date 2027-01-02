@@ -1,3 +1,5 @@
+import { createClientRequestId } from '@/lib/request-id';
+
 export type AgentSseEvent =
   | { type: 'tool_start'; toolName: string; args?: unknown }
   | { type: 'tool_end'; toolName: string; isError: boolean; durationMs: number }
@@ -77,7 +79,10 @@ export async function streamAgentChat({
 }: StreamChatOptions): Promise<void> {
   const response = await fetch('/agent/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Request-Id': createClientRequestId(),
+    },
     body: JSON.stringify({ sessionId, message }),
     signal,
   });
