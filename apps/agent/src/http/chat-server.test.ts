@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
 import { describe, it } from 'node:test';
+
+import { createAppLogger } from '@tripmate/shared/logger';
+
+import { createAgentMetrics } from '../observability/metrics.ts';
 
 import { createAgentServer } from './chat-server.ts';
 
@@ -15,13 +19,36 @@ type CapturedResponse = {
   body: string;
 };
 
+function createTestLogger() {
+  const lines: string[] = [];
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      lines.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+
+  return {
+    logger: createAppLogger({ service: 'agent', destination: stream }),
+    readRecords(): Array<Record<string, unknown>> {
+      return lines
+        .join('')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    },
+  };
+}
+
 async function dispatchRequest(
   server: Server,
-  options: { method: string; url: string; body?: string },
+  options: { method: string; url: string; body?: string; headers?: Record<string, string> },
 ): Promise<CapturedResponse> {
   const req = Readable.from(options.body ? [options.body] : []) as unknown as IncomingMessage;
   req.method = options.method;
   req.url = options.url;
+  req.headers = options.headers ?? {};
 
   const headers: Record<string, string> = {};
   const chunks: string[] = [];
@@ -76,6 +103,17 @@ function parseSseEvents(raw: string): Array<{ event: string; data: unknown }> {
     });
 }
 
+function createQuietServer(
+  runner: ChatRunner,
+  options?: { timeoutMs?: number; slowNoticeMs?: number },
+) {
+  return createAgentServer(runner, {
+    ...options,
+    logger: createTestLogger().logger,
+    metrics: createAgentMetrics({ includeDefaultMetrics: false }),
+  });
+}
+
 describe('createAgentServer (HTTP + SSE)', () => {
   const noopRunner: ChatRunner = {
     async runTurn() {
@@ -84,7 +122,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
   };
 
   it('GET /health는 200 상태와 서비스 정보를 반환한다', async () => {
-    const server = createAgentServer(noopRunner);
+    const server = createQuietServer(noopRunner);
     const res = await dispatchRequest(server, { method: 'GET', url: '/health' });
 
     assert.equal(res.statusCode, 200);
@@ -92,7 +130,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
   });
 
   it('POST /chat에서 필수 필드가 비어 있으면 400을 반환한다', async () => {
-    const server = createAgentServer(noopRunner);
+    const server = createQuietServer(noopRunner);
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -114,7 +152,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
       },
     };
 
-    const server = createAgentServer(runner);
+    const server = createQuietServer(runner);
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -144,7 +182,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
       },
     };
 
-    const server = createAgentServer(runner);
+    const server = createQuietServer(runner);
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -165,7 +203,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
       },
     };
 
-    const server = createAgentServer(runner);
+    const server = createQuietServer(runner);
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -185,7 +223,7 @@ describe('createAgentServer (HTTP + SSE)', () => {
       },
     };
 
-    const server = createAgentServer(runner, { slowNoticeMs: 10, timeoutMs: 200 });
+    const server = createQuietServer(runner, { slowNoticeMs: 10, timeoutMs: 200 });
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -196,6 +234,9 @@ describe('createAgentServer (HTTP + SSE)', () => {
     assert.equal(events[0]?.event, 'status');
     assert.equal(events[1]?.event, 'message');
     assert.equal(events[2]?.event, 'done');
+
+    const metricsRes = await dispatchRequest(server, { method: 'GET', url: '/metrics' });
+    assert.match(metricsRes.body, /agent_slow_notices_total 1/);
   });
 
   it('타임아웃을 초과하면 signal을 abort하고 error SSE 이벤트를 전송한다', async () => {
@@ -211,7 +252,8 @@ describe('createAgentServer (HTTP + SSE)', () => {
       },
     };
 
-    const server = createAgentServer(runner, { slowNoticeMs: 100, timeoutMs: 25 });
+    const { logger } = createTestLogger();
+    const server = createAgentServer(runner, { slowNoticeMs: 100, timeoutMs: 25, logger });
     const res = await dispatchRequest(server, {
       method: 'POST',
       url: '/chat',
@@ -223,5 +265,52 @@ describe('createAgentServer (HTTP + SSE)', () => {
     assert.equal(events[0]?.event, 'error');
     const errorPayload = events[0]?.data as { message?: string } | undefined;
     assert.match(errorPayload?.message ?? '', /초과/);
+
+    const metricsRes = await dispatchRequest(server, { method: 'GET', url: '/metrics' });
+    assert.match(metricsRes.body, /agent_timeouts_total 1/);
+    assert.match(metricsRes.body, /agent_chat_requests_total\{status="timeout"\} 1/);
+    assert.match(metricsRes.body, /agent_active_sse_connections 0/);
+  });
+
+  it('GET /metrics는 Tool·가드레일·채팅 메트릭을 Prometheus 포맷으로 노출하고 X-Request-Id를 전파한다', async () => {
+    const runner: ChatRunner = {
+      async runTurn(_sessionId, _message, onEvent) {
+        onEvent({ type: 'tool_start', toolName: 'search_places', args: { city: '오사카' } });
+        onEvent({ type: 'tool_end', toolName: 'search_places', isError: false, durationMs: 35 });
+        return '저는 Google의 Gemini 기반 모델입니다.';
+      },
+    };
+
+    const { logger, readRecords } = createTestLogger();
+    const metrics = createAgentMetrics({ includeDefaultMetrics: false });
+    const server = createAgentServer(runner, { logger, metrics });
+
+    const chatRes = await dispatchRequest(server, {
+      method: 'POST',
+      url: '/chat',
+      headers: { 'x-request-id': 'nginx-trace-777' },
+      body: JSON.stringify({ sessionId: 'osaka-obs', message: '오사카 맛집' }),
+    });
+
+    assert.equal(chatRes.headers['x-request-id'], 'nginx-trace-777');
+
+    const metricsRes = await dispatchRequest(server, { method: 'GET', url: '/metrics' });
+    assert.equal(metricsRes.statusCode, 200);
+    assert.match(metricsRes.headers['content-type'] ?? '', /text\/plain/);
+    assert.match(metricsRes.body, /agent_chat_requests_total\{status="ok"\} 1/);
+    assert.match(
+      metricsRes.body,
+      /agent_tool_calls_total\{tool_name="search_places",status="ok"\} 1/,
+    );
+    assert.match(metricsRes.body, /agent_guardrail_triggers_total 1/);
+    assert.match(metricsRes.body, /agent_active_sse_connections 0/);
+
+    const records = readRecords();
+    const endLog = records.find((r) => r.event === 'chat_end');
+    assert.ok(endLog);
+    assert.equal(endLog.service, 'agent');
+    assert.equal(endLog.requestId, 'nginx-trace-777');
+    assert.equal(endLog.sessionId, 'osaka-obs');
+    assert.equal(endLog.guardrailBlocked, true);
   });
 });
